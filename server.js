@@ -10,6 +10,7 @@ const io = socketIo(server);
 // Historial por sala (máx. 50 mensajes)
 const chatHistory = {};
 
+// Servir archivos estáticos (HTML, CSS, JS, imágenes, etc.)
 app.use(express.static(path.join(__dirname, 'public')));
 
 io.on('connection', function(socket) {
@@ -30,7 +31,7 @@ io.on('connection', function(socket) {
     // Enviar historial al usuario que se une
     socket.emit('chat history', chatHistory[room]);
 
-    // Notificar entrada
+    // Mensaje de bienvenida
     socket.emit('system message', {
       text: 'Bienvenido, ' + username + '! Estás en la sala "' + room + '".',
       type: 'welcome'
@@ -42,19 +43,24 @@ io.on('connection', function(socket) {
       type: 'join'
     });
 
-    // Manejar mensajes
-    socket.on('chat message', function(msg) {
+    // Manejar mensajes (texto + archivo)
+    socket.on('chat message', function(data) {
       var timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      
+      // Validar: al menos debe tener texto o archivo
+      if (!data.text && !data.file) return;
+
       var messageObj = {
         username: username,
-        text: msg,
+        text: data.text || '',
+        file: data.file || null,
         timestamp: timestamp
       };
 
-      // Guardar en historial
+      // Guardar en historial (máx. 500 mensajes)
       chatHistory[room].push(messageObj);
-      if (chatHistory[room].length > 50) {
-        chatHistory[room].shift(); // Elimina el más antiguo
+      if (chatHistory[room].length > 500) {
+        chatHistory[room].shift();
       }
 
       // Enviar a todos en la sala
